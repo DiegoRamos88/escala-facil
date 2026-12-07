@@ -1,0 +1,29 @@
+name: Monitoramento EscalaFacil
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
+  push:
+    paths:
+      - '.github/workflows/monitoramento.yml'
+permissions:
+  contents: read
+jobs:
+  disponibilidade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verificar HTTP e conteúdo
+        run: |
+          set -eu
+          url=https://diegoramos88.github.io/escala-facil/
+          for tentativa in 1 2 3 4 5; do
+            if curl --fail --silent --show-error --max-time 20 -o pagina.html -w 'HTTP %{http_code} | Tempo %{time_total}s\n' "$url" && grep -q '<title>EscalaFácil</title>' pagina.html; then
+              echo "EscalaFácil disponível em $(date -u)" 
+              echo "Disponibilidade verificada com sucesso." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::Falha na disponibilidade da demonstração"
+          exit 1
