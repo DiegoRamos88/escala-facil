@@ -1,0 +1,52 @@
+name: CI EscalaFacil
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: escalafacil_test
+          POSTGRES_USER: teste
+          POSTGRES_PASSWORD: teste_ci_descartavel
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U teste -d escalafacil_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DB_URL: jdbc:postgresql://localhost:5432/escalafacil_test
+      TEST_DB_USER: teste
+      TEST_DB_PASSWORD: teste_ci_descartavel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - name: Build e testes
+        run: mvn -B -f backend/pom.xml clean verify
+      - name: Resumo de cobertura de linhas
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as E
+          root=E.parse('backend/target/site/jacoco/jacoco.xml').getroot()
+          c=root.find("counter[@type='LINE']")
+          covered=int(c.attrib['covered']); total=covered+int(c.attrib['missed'])
+          print(f'Cobertura de linhas: {covered}/{total} = {100*covered/total:.2f}%')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: relatorios-testes
+          path: |
+            backend/target/surefire-reports/
+            backend/target/site/jacoco/
